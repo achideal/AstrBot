@@ -18,6 +18,8 @@ from astrbot.core.agent.runtime import get_agent_permissions
 from astrbot.core.agent.tool import FunctionTool, ToolSet
 from astrbot.core.agent.tool_executor import BaseFunctionToolExecutor
 from astrbot.core.agent_wakeup import wake_main_agent
+from astrbot.core.approval.manager import approval_manager
+from astrbot.core.approval.state import APPROVAL_GRANTED
 from astrbot.core.astr_agent_runtime.context import AstrAgentContext
 from astrbot.core.astr_agent_runtime.tools.computer_tools import (
     CuaKeyboardTypeTool,
@@ -150,6 +152,33 @@ class FunctionToolExecutor(BaseFunctionToolExecutor[AstrAgentContext]):
             AsyncGenerator[None | mcp.types.CallToolResult, None]
 
         """
+        granted, denial = await approval_manager.check(
+            tool.name,
+            tool_args,
+            run_context.context.event,
+            run_context.context.context,
+        )
+        if denial is not None:
+            yield mcp.types.CallToolResult(
+                content=[mcp.types.TextContent(type="text", text=denial)]
+            )
+            return
+        token = APPROVAL_GRANTED.set(granted)
+        try:
+            async with aclosing(
+                cls._execute_dispatch(tool, run_context, **tool_args)
+            ) as results:
+                async for r in results:
+                    yield r
+        finally:
+            try:
+                APPROVAL_GRANTED.reset(token)
+            except ValueError:
+                # Generator closed from another context; the value dies with it.
+                pass
+
+    @classmethod
+    async def _execute_dispatch(cls, tool, run_context, **tool_args):
         if isinstance(tool, HandoffTool):
             is_bg = tool_args.pop("background_task", False)
             # Caller-owned outputs must settle before the turn's stream closes.

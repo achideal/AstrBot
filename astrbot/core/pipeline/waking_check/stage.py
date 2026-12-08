@@ -1,4 +1,5 @@
 from astrbot import logger
+from astrbot.core.approval.manager import approval_manager
 from astrbot.core.i18n import get_config_locale, translate
 from astrbot.core.message.components import (
     At,
@@ -80,6 +81,10 @@ class WakingCheckStage(Stage):
             self.ignore_bot_self_message
             and event.get_self_id() == event.get_sender_id()
         ):
+            event.stop_event()
+            return
+
+        if await approval_manager.try_handle_reply(event):
             event.stop_event()
             return
 

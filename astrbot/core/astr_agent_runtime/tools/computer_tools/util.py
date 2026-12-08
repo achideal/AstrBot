@@ -5,6 +5,7 @@ from typing import Literal
 
 from astrbot.core.agent.run_context import ContextWrapper
 from astrbot.core.agent.runtime import get_agent_permissions
+from astrbot.core.approval.state import APPROVAL_GRANTED
 from astrbot.core.astr_agent_runtime.computer.process_sandbox import (
     get_process_sandbox_status,
 )
@@ -234,6 +235,8 @@ def check_local_file_permission(
 def check_admin_permission(
     context: ContextWrapper[AstrAgentContext], operation_name: str
 ) -> str | None:
+    if APPROVAL_GRANTED.get():
+        return None
     cfg = context.context.context.get_config(
         umo=context.context.event.unified_msg_origin
     )
