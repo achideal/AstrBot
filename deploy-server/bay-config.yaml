@@ -1,0 +1,90 @@
+# Bay 沙箱控制面配置（基于官方 config.yaml，针对 4G 内存机器调整）
+#
+# 与官方默认值的差异，逐条说明：
+#   1. image_pull_policy: always → if_not_present
+#      4G 内存 + 3Mbps 带宽，每次建沙箱都去拉镜像会非常慢，而且国内拉不动。
+#   2. warm_pool.enabled: true → false，各 profile 的 warm_pool_size: 1 → 0
+#      不预启动备用沙箱，用到时才创建。省下 1G 内存。
+#   3. 只保留 python-default，去掉 python-data(4G) 和 browser-python
+#      本机内存不够，浏览器运行时也用不到。
+#   4. browser_service.enabled: false
+#      没有 browser-python profile，不需要共享 Chromium。
+
+server:
+  host: "0.0.0.0"
+  port: 8114
+
+database:
+  url: "sqlite+aiosqlite:///./data/bay.db"
+  echo: false
+
+driver:
+  type: docker
+  # 不主动拉镜像：镜像已提前下好，避免建沙箱时卡在拉取上
+  image_pull_policy: if_not_present
+
+  docker:
+    socket: "unix:///var/run/docker.sock"
+    # Bay 和 Ship 在同一个 Docker 网络，用容器 IP 直连
+    connect_mode: container_network
+    network: "bay-network"
+    # 沙箱容器不映射宿主机端口，减少攻击面
+    publish_ports: false
+    host_port: null
+
+cargo:
+  root_path: "/var/lib/bay/cargos"
+  default_size_limit_mb: 1024
+  mount_path: "/workspace"
+
+security:
+  # 强随机密钥，部署时由脚本生成为真实值
+  api_key: "__BAY_API_KEY__"
+  allow_anonymous: false
+
+browser_service:
+  enabled: false
+  endpoint: "http://gull-service:8115"
+
+proxy:
+  enabled: false
+
+warm_pool:
+  enabled: false
+  warmup_queue_workers: 1
+  warmup_queue_max_size: 16
+  warmup_queue_drop_policy: "drop_newest"
+  warmup_queue_drop_alert_threshold: 10
+  interval_seconds: 60
+  run_on_startup: false
+
+profiles:
+  - id: python-default
+    description: "标准 Python 沙箱：文件读写、Shell、Python 执行"
+    image: "ghcr.io/astrbotdevs/shipyard-neo-ship:latest"
+    runtime_type: ship
+    runtime_port: 8123
+    resources:
+      cpus: 1.0
+      memory: "1g"
+    capabilities:
+      - filesystem
+      - shell
+      - python
+    idle_timeout: 1800
+    warm_pool_size: 0
+    env: {}
+
+gc:
+  enabled: true
+  run_on_startup: true
+  interval_seconds: 300
+  instance_id: "bay-prod"
+  idle_session:
+    enabled: true
+  expired_sandbox:
+    enabled: true
+  orphan_cargo:
+    enabled: true
+  orphan_container:
+    enabled: true

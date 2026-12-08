@@ -1,0 +1,66 @@
+# AstrBot 部署编排
+#
+# 网络分成两组，目的是让"能跑别人代码的沙箱"碰不到存密码的 AstrBot：
+#   astrbot-net : astrbot + llbot（QQ 协议端）
+#   bay-network : bay + ship 沙箱 + gull 浏览器，由 Bay 动态创建
+# AstrBot 通过服务器内网 IP 访问 Bay，两个网络互不连通。
+#
+# 所有端口都只绑在本机或内网，公网访问一律走 SSH 隧道。
+
+services:
+  # ── AstrBot 主程序 ──────────────────────────────────────
+  astrbot:
+    image: soulter/astrbot:latest
+    container_name: astrbot
+    restart: unless-stopped
+    ports:
+      # 只绑本机回环，浏览器访问靠 SSH 隧道转进来
+      - "127.0.0.1:6185:6185"
+      # QQ 协议端连这个端口
+      - "6199:6199"
+    volumes:
+      # 源码挂进去：官方镜像以可编辑模式安装，换源码即生效
+      - /opt/astrbot/src:/AstrBot
+    environment:
+      - TZ=Asia/Shanghai
+    networks:
+      - astrbot-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  # ── QQ 协议端（LLBot）──────────────────────────────────
+  llbot:
+    image: linyuchen/llbot:9.0.12
+    container_name: llbot
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3080:3080"   # 网页控制台，走 SSH 隧道
+    command:
+      - "--plugin"
+      - "@luckylillia-dev/plugin-onebot11"
+    environment:
+      - WEBUI_PORT=3080
+      - NTQQ_MODE=direct
+      - NTQQ_ACCOUNT=1830511068
+      # 反向 WebSocket：LLBot 主动连 AstrBot
+      - ONEBOT_WS_REVERSE_URL=ws://astrbot:6199/ws
+      - TZ=Asia/Shanghai
+    volumes:
+      - /opt/astrbot/llbot-data:/app/llbot/data
+    depends_on:
+      - astrbot
+    networks:
+      - astrbot-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+networks:
+  astrbot-net:
+    name: astrbot-net
+    driver: bridge

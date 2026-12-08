@@ -1,0 +1,48 @@
+# Bay（沙箱控制面）部署编排
+#
+# 说明：
+# - Bay 需要挂 docker.sock 才能动态创建沙箱容器，所以它必须有 Docker 管理权限。
+#   缓解办法：8114 只绑内网 IP（10.0.0.6），公网进不来。
+# - publish_ports: false → 沙箱容器不映射任何宿主机端口。
+# - warm_pool_size 全部改成 0：4G 内存的机器不预启动备用沙箱，用到时才创建。
+# - 只启用 python-default（1 核 1G），数据清洗够用；不开浏览器运行时。
+
+services:
+  bay:
+    image: ghcr.io/astrbotdevs/shipyard-neo-bay:latest
+    container_name: bay
+    restart: unless-stopped
+    ports:
+      # 只绑内网，AstrBot 通过 10.0.0.6:8114 访问
+      - "10.0.0.6:8114:8114"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/astrbot/bay/config.yaml:/app/config.yaml:ro
+      - bay-data:/app/data
+      - /opt/astrbot/bay/cargos:/var/lib/bay/cargos
+    environment:
+      - BAY_CONFIG_FILE=/app/config.yaml
+      - BAY_DATA_DIR=/app/data
+      - TZ=Asia/Shanghai
+    networks:
+      - bay-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8114/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+networks:
+  bay-network:
+    name: bay-network
+    driver: bridge
+
+volumes:
+  bay-data:
+    name: bay-data
