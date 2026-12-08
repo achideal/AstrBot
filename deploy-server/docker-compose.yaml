@@ -21,8 +21,12 @@ services:
     volumes:
       # 源码挂进去：官方镜像以可编辑模式安装，换源码即生效
       - /opt/astrbot/src:/AstrBot
+      # 只读挂载 Bay 的数据卷，用于自动发现 API Key（credentials.json）
+      # 网络不通也能拿到密钥，且 AstrBot 无法篡改 Bay 的数据
+      - bay-data:/bay-data:ro
     environment:
       - TZ=Asia/Shanghai
+      - BAY_DATA_DIR=/bay-data
     networks:
       - astrbot-net
     logging:
@@ -64,3 +68,9 @@ networks:
   astrbot-net:
     name: astrbot-net
     driver: bridge
+
+# bay-data 卷由 docker-compose.bay.yaml 创建，这里只引用不创建
+volumes:
+  bay-data:
+    name: bay-data
+    external: true
