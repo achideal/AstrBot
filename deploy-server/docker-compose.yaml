@@ -48,7 +48,9 @@ services:
     environment:
       - WEBUI_PORT=3080
       - NTQQ_MODE=direct
-      - NTQQ_ACCOUNT=1830511068
+      # 小号 QQ 号不写进仓库（本仓库公开）。真实值放在 data/deploy.env，
+      # 该目录已被 .gitignore 忽略。缺失时留空，表现为每次启动需扫码登录。
+      - NTQQ_ACCOUNT=${NTQQ_ACCOUNT:-}
       # 反向 WebSocket：LLBot 主动连 AstrBot
       - ONEBOT_WS_REVERSE_URL=ws://astrbot:6199/ws
       - TZ=Asia/Shanghai

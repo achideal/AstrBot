@@ -67,3 +67,7 @@ GenieData/
 .worktrees/
 
 dashboard/bun.lock
+
+# Local deployment secrets for the private deploy-server setup (server-side only)
+deploy-server/.env
+deploy-server/*.local

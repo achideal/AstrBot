@@ -1,7 +1,7 @@
 {
   "enabled": true,
-  "admin_id": "1361371152",
-  "whitelist": ["1361371152", "1733064202"],
+  "admin_id": "<管理员QQ>",
+  "whitelist": ["<管理员QQ>", "<好友QQ>"],
   "timeout": 60,
   "grant_ttl": 600
 }
