@@ -288,3 +288,37 @@ def test_approval_flag_bypasses_admin_check():
         assert check_admin_permission(wrapper, "X") is None
     finally:
         APPROVAL_GRANTED.reset(token)
+
+
+def test_sandbox_runtime_execution_honors_approval():
+    """Sandbox mode delegates execution checks to check_admin_permission."""
+    from astrbot.core.astr_agent_runtime.tools.computer_tools.util import (
+        check_local_execution_permission,
+    )
+
+    config = {
+        "provider_settings": {
+            "computer_use_runtime": "sandbox",
+            "computer_use_require_admin": True,
+        }
+    }
+    event = SimpleNamespace(
+        unified_msg_origin="napcat:GroupMessage:1",
+        role="member",
+        get_sender_id=lambda: STRANGER,
+    )
+    wrapper = SimpleNamespace(
+        context=SimpleNamespace(
+            context=SimpleNamespace(get_config=lambda umo=None: config),
+            event=event,
+        )
+    )
+    policy, err = check_local_execution_permission(wrapper, "Running Python")
+    assert policy is None and err is not None
+    token = APPROVAL_GRANTED.set(True)
+    try:
+        policy, err = check_local_execution_permission(wrapper, "Running Python")
+        assert policy is None and err is None
+    finally:
+        APPROVAL_GRANTED.reset(token)
+
